@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#153c32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="مدیر برنج">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>مدیر برنج | Rice Manager</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#17231f;background:#f4f7f5}
+*{box-sizing:border-box}body{margin:0}header{background:#153c32;color:#fff;padding:18px 22px}
+header h1{margin:0;font-size:22px}header p{margin:7px 0 0;color:#d4e5dc;font-size:13px}
+main{max-width:1100px;margin:22px auto;padding:0 14px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button,.tab{border:0;border-radius:9px;padding:10px 14px;background:#e3ebe6;color:#153c32;cursor:pointer;font:inherit}
+button.primary{background:#176b50;color:white}button.danger{background:#f8e1df;color:#8a2720}
+.tab.active{background:#153c32;color:white}
+.panel{background:white;border:1px solid #e0e8e3;border-radius:14px;padding:17px;margin-bottom:15px;box-shadow:0 2px 8px #183d2b0a}
+h2{font-size:17px;margin:0 0 14px}h3{font-size:14px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+label{display:block;font-size:12px;color:#52645b;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px;border:1px solid #ccd8d0;border-radius:8px;font:inherit;background:#fff;color:#17231f}
+textarea{min-height:70px}form .field{margin-bottom:10px}.numeric-format{direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.metric{background:#f1f6f2;border-radius:10px;padding:13px}.metric small{display:block;color:#64746b}.metric strong{display:block;font-size:19px;margin-top:7px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;border-bottom:1px solid #e7ede9;padding:9px 6px}
+.muted{color:#718078;font-size:12px}.good{color:#14764e}.bad{color:#b43b32}.hidden{display:none!important}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.notice{padding:10px;border-radius:8px;background:#fff7df;color:#725315;font-size:12px;line-height:1.8}
+.status{font-size:12px;padding:5px 9px;border-radius:20px;background:#e7f2eb;color:#176b50}
+@media(max-width:600px){header h1{font-size:18px}.panel{padding:13px}table{font-size:11px}}
+</style>
+</head>
+<body>
+<header><h1>مدیر برنج</h1><p>ثبت بار، فروش، نمونه رایگان، هزینه و محاسبه سود</p></header>
+<main>
+<div class="panel">
+  <div class="grid">
+    <div><b>وضعیت ذخیره‌سازی</b><div class="muted" id="syncStatus">ذخیره محلی فعال است؛ همگام‌سازی ابری هنوز تنظیم نشده.</div></div>
+    <div><b>حساب ابری</b><div class="muted" id="authStatus">وارد نشده‌اید</div></div>
+  </div>
+  <div class="actions"><button class="tab active" data-tab="dashboard">داشبورد</button><button class="tab" data-tab="batch">ثبت بار</button><button class="tab" data-tab="activity">ثبت فروش / نمونه</button><button class="tab" data-tab="expense">ثبت هزینه</button><button class="tab" data-tab="settings">اتصال آنلاین</button></div>
+</div>
+
+<section id="dashboard" class="view">
+ <div class="panel"><h2>خلاصه کسب‌وکار</h2><div class="cards" id="summary"></div></div>
+ <div class="panel"><h2>بارها و سود هر بار</h2><div id="batchTable"></div></div>
+ <div class="panel"><h2>راهنمای محاسبه</h2><div class="muted">سود ناخالص محقق‌شده = درآمد فروش ثبت‌شده منهای بهای خرید مقدار فروخته‌شده. سود خالص محقق‌شده = سود ناخالص منهای سهم هزینه‌های ثبت‌شده همان بار، به نسبت مقدار فروخته‌شده. نمونه رایگان فقط از وزن قابل فروش کم می‌شود و مبلغ آن وارد هزینه‌ها نمی‌شود. سود احتمالی با فرض فروش تمام موجودی باقی‌مانده به قیمت پیش‌بینی‌شده محاسبه می‌شود؛ هزینه‌های بار نیز بین فروش انجام‌شده و موجودی باقی‌مانده تقسیم می‌شوند.</div></div>
+</section>
+
+<section id="batch" class="view hidden">
+ <div class="panel"><h2>ثبت بار جدید</h2>
+ <form id="batchForm"><div class="grid">
+  <div class="field"><label>نام بار</label><input name="batch_name" required placeholder="مثلاً بار ندا آذر"></div>
+  <div class="field"><label>نوع برنج</label><input name="rice_type" required placeholder="طارم ندا / طارم هاشمی"></div>
+  <div class="field"><label>وزن کل بار (کیلوگرم)</label><input name="initial_kg" type="text" inputmode="decimal" class="numeric-format" data-decimal="3" required></div>
+  <div class="field"><label>قیمت خرید هر کیلو (تومان)</label><input name="purchase_price_per_kg" type="text" inputmode="numeric" class="numeric-format" required></div>
+  <div class="field"><label>قیمت فروش پیش‌بینی‌شده هر کیلو (تومان)</label><input name="expected_sale_price_per_kg" type="text" inputmode="numeric" class="numeric-format" required></div>
+ </div><button class="primary">ذخیره بار</button></form></div>
+</section>
+
+<section id="activity" class="view hidden">
+ <div class="panel"><h2>ثبت فروش یا نمونه رایگان</h2>
+ <form id="activityForm"><div class="grid">
+  <div class="field"><label>بار</label><select name="batch_id" id="activityBatch" required></select></div>
+  <div class="field"><label>نوع عملیات</label><select name="transaction_type" id="txType"><option value="sale">فروش</option><option value="sample">نمونه رایگان</option></select></div>
+  <div class="field"><label>مقدار (کیلوگرم)</label><input name="quantity_kg" type="text" inputmode="decimal" class="numeric-format" data-decimal="3" required></div>
+  <div class="field" id="salePriceField"><label>قیمت فروش هر کیلو (تومان)</label><input name="sale_price_per_kg" type="text" inputmode="numeric" class="numeric-format"></div>
+  <div class="field" id="receivedField"><label>مبلغ دریافت‌شده (تومان)</label><input name="amount_received" type="text" inputmode="numeric" class="numeric-format" value="0"></div>
+  <div class="field" id="customerField"><label>نام مشتری</label><input name="customer_name"></div>
+ </div><div class="field"><label>توضیحات</label><input name="notes"></div><button class="primary">ثبت عملیات</button></form></div>
+ <div class="panel"><h2>سوابق عملیات</h2><div id="txTable"></div></div>
+</section>
+
+<section id="expense" class="view hidden">
+ <div class="panel"><h2>ثبت هزینه جانبی</h2>
+ <form id="expenseForm"><div class="grid">
+  <div class="field"><label>بار مرتبط (اختیاری)</label><select name="batch_id" id="expenseBatch"><option value="">هزینه عمومی</option></select></div>
+  <div class="field"><label>عنوان هزینه</label><input name="expense_name" required placeholder="حمل، پارچه، نخ..."></div>
+  <div class="field"><label>دسته هزینه</label><select name="expense_category"><option value="transport">حمل‌ونقل</option><option value="packaging">بسته‌بندی</option><option value="equipment">تجهیزات</option><option value="labor">دستمزد</option><option value="other">سایر</option></select></div>
+  <div class="field"><label>مبلغ (تومان)</label><input name="amount" type="text" inputmode="numeric" class="numeric-format" required></div>
+ </div><button class="primary">ذخیره هزینه</button></form>
+ <p class="notice">هزینه‌های ثبت‌شده برای یک بار، در سود خالص همان بار لحاظ می‌شوند. هزینه عمومی فعلاً در فهرست ثبت می‌شود و تا زمان تخصیص به بارها وارد سود خالص هر بار نمی‌شود.</p>
+ <div id="expenseTable"></div></div>
+</section>
+
+<section id="settings" class="view hidden">
+ <div class="panel"><h2>اتصال به Supabase</h2><p class="muted">آدرس پروژه و کلید عمومی را وارد کن. کلید Secret یا service_role را هرگز وارد نکن.</p>
+ <form id="settingsForm"><div class="field"><label>Project URL</label><input id="projectUrl" type="url" required value="https://vonjvsmhvctlqkzeuska.supabase.co"></div>
+ <div class="field"><label>Publishable key (sb_publishable_...)</label><input id="publishableKey" type="password" required autocomplete="off" placeholder="کلید عمومی را اینجا وارد کن"></div>
+ <div class="actions"><button class="primary">ذخیره تنظیمات</button><button type="button" id="connectBtn">بررسی اتصال</button></div></form>
+ <hr style="border:0;border-top:1px solid #e7ede9;margin:18px 0">
+ <h3>ورود / ساخت حساب ابری</h3><p class="muted">از ایمیل و رمز عبور برای حساب داخل برنامه استفاده کن؛ این رمز، رمز Gmail یا دیتابیس نیست.</p>
+ <form id="authForm"><div class="grid"><div class="field"><label>ایمیل</label><input id="authEmail" type="email" required></div><div class="field"><label>رمز حساب برنامه</label><input id="authPassword" type="password" minlength="8" required></div></div><div class="actions"><button class="primary" type="button" id="signUpBtn">ساخت حساب</button><button type="button" id="signInBtn">ورود</button><button type="button" id="syncBtn">همگام‌سازی</button><button type="button" class="danger" id="signOutBtn">خروج</button></div></form>
+ <p class="notice">نسخه آغازین: اطلاعات بلافاصله در همین دستگاه ذخیره می‌شوند. برای همگام‌سازی ابری باید اتصال و ورود موفق باشد. برای استفاده چنددستگاهی، پس از ورود در هر دستگاه از همین Project URL و Publishable key استفاده کن.</p>
+ </div>
+</section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $=s=>document.querySelector(s), money=n=>new Intl.NumberFormat('fa-IR').format(Math.round(n||0))+' تومان', kg=n=>new Intl.NumberFormat('fa-IR',{maximumFractionDigits:3}).format(n||0)+' کیلو';
+function parseNum(value){return Number(String(value??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[٬,،\s]/g,'').replace(/٫/g,'.'))||0}
+function formatNumericValue(raw, decimals=0){
+ let v=String(raw??'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9.]/g,'');
+ const dot=v.indexOf('.'); if(dot!==-1) v=v.slice(0,dot+1)+v.slice(dot+1).replace(/\./g,'');
+ let [whole, fraction]=v.split('.'); whole=(whole||'').replace(/^0+(?=\d)/,'');
+ const grouped=whole.replace(/\B(?=(\d{3})+(?!\d))/g,'٬');
+ if(dot!==-1 && decimals>0) return grouped+'.'+(fraction||'').slice(0,decimals);
+ return grouped;
+}
+document.addEventListener('input',e=>{const el=e.target;if(!el.matches('.numeric-format'))return;const before=el.value.slice(0,el.selectionStart||0);const digitsBefore=before.replace(/[^0-9۰-۹٠-٩]/g,'').length;el.value=formatNumericValue(el.value,Number(el.dataset.decimal||0));let pos=0,count=0;while(pos<el.value.length&&count<digitsBefore){if(/[0-9]/.test(el.value[pos]))count++;pos++}el.setSelectionRange(pos,pos)});
+document.addEventListener('blur',e=>{const el=e.target;if(el.matches('.numeric-format'))el.value=formatNumericValue(el.value,Number(el.dataset.decimal||0))},true);
+let batches=JSON.parse(localStorage.getItem('rm_batches')||'[]');
+let txs=JSON.parse(localStorage.getItem('rm_txs')||'[]');
+let expenses=JSON.parse(localStorage.getItem('rm_expenses')||'[]');
+let sb=null, user=null;
+const save=()=>{localStorage.setItem('rm_batches',JSON.stringify(batches));localStorage.setItem('rm_txs',JSON.stringify(txs));localStorage.setItem('rm_expenses',JSON.stringify(expenses));render()};
+function id(){return crypto.randomUUID()}
+function calc(b){
+ const t=txs.filter(x=>x.batch_id===b.id), e=expenses.filter(x=>x.batch_id===b.id);
+ const sold=t.filter(x=>x.transaction_type==='sale').reduce((s,x)=>s+x.quantity_kg,0);
+ const sample=t.filter(x=>x.transaction_type==='sample').reduce((s,x)=>s+x.quantity_kg,0);
+ const revenue=t.filter(x=>x.transaction_type==='sale').reduce((s,x)=>s+x.quantity_kg*x.sale_price_per_kg,0);
+ const received=t.filter(x=>x.transaction_type==='sale').reduce((s,x)=>s+x.amount_received,0);
+ const gross=revenue-sold*b.purchase_price_per_kg;
+ const exp=e.reduce((s,x)=>s+x.amount,0);
+ const totalSaleable=Math.max(0,b.initial_kg-sample);
+ const remaining=Math.max(0,totalSaleable-sold);
+ // Allocate batch expenses proportionally between the quantity already sold
+ // and the remaining saleable stock, so costs are never deducted twice.
+ const alloc=totalSaleable>0?exp*Math.min(sold,totalSaleable)/totalSaleable:0;
+ const remainingExpense=Math.max(0,exp-alloc);
+ const margin=b.expected_sale_price_per_kg-b.purchase_price_per_kg;
+ return {sold,sample,revenue,received,gross,exp,alloc,net:gross-alloc,saleable:remaining,remaining,projectedGross:remaining*margin,projectedNet:remaining*margin-remainingExpense,debt:revenue-received};
+}
+function render(){
+ const all=batches.map(b=>({b,c:calc(b)}));
+ const sum=(k)=>all.reduce((s,x)=>s+x.c[k],0);
+ $('#summary').innerHTML=[['وزن قابل فروش',kg(sum('saleable'))],['فروش ثبت‌شده',money(sum('revenue'))],['سود ناخالص محقق‌شده',money(sum('gross'))],['سود خالص محقق‌شده',money(sum('net'))],['سود خالص احتمالی',money(sum('projectedNet'))],['طلب مشتریان',money(sum('debt'))]].map(([a,b])=>`<div class="metric"><small>${a}</small><strong>${b}</strong></div>`).join('');
+ $('#batchTable').innerHTML=all.length?`<table><thead><tr><th>بار</th><th>قابل فروش</th><th>فروخته</th><th>نمونه</th><th>سود خالص احتمالی</th><th>سود خالص محقق‌شده</th></tr></thead><tbody>${all.map(({b,c})=>`<tr><td>${esc(b.batch_name)}<br><span class="muted">${esc(b.rice_type)}</span></td><td>${kg(c.remaining)}</td><td>${kg(c.sold)}</td><td>${kg(c.sample)}</td><td>${money(c.projectedNet)}</td><td>${money(c.net)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">هنوز باری ثبت نشده است.</p>';
+ const opts=batches.map(b=>`<option value="${b.id}">${esc(b.batch_name)} — ${esc(b.rice_type)}</option>`).join('');
+ $('#activityBatch').innerHTML=opts||'<option value="">ابتدا بار ثبت کن</option>';
+ $('#expenseBatch').innerHTML='<option value="">هزینه عمومی</option>'+opts;
+ $('#txTable').innerHTML=txs.length?`<table><tr><th>نوع</th><th>بار</th><th>مقدار</th><th>مبلغ فروش</th></tr>${txs.slice().reverse().map(t=>`<tr><td>${t.transaction_type==='sale'?'فروش':'نمونه رایگان'}</td><td>${esc(batches.find(b=>b.id===t.batch_id)?.batch_name||'')}</td><td>${kg(t.quantity_kg)}</td><td>${t.transaction_type==='sale'?money(t.quantity_kg*t.sale_price_per_kg):'—'}</td></tr>`).join('')}</table>`:'<p class="muted">هنوز عملیاتی ثبت نشده است.</p>';
+ $('#expenseTable').innerHTML=expenses.length?`<h3>هزینه‌های ثبت‌شده</h3><table><tr><th>عنوان</th><th>مبلغ</th><th>بار</th></tr>${expenses.map(e=>`<tr><td>${esc(e.expense_name)}</td><td>${money(e.amount)}</td><td>${esc(batches.find(b=>b.id===e.batch_id)?.batch_name||'عمومی')}</td></tr>`).join('')}</table>`:'';
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));$('#'+t.dataset.tab).classList.remove('hidden')});
+$('#batchForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),b={id:id(),batch_name:f.get('batch_name'),rice_type:f.get('rice_type'),initial_kg:parseNum(f.get('initial_kg')),purchase_price_per_kg:parseNum(f.get('purchase_price_per_kg')),expected_sale_price_per_kg:parseNum(f.get('expected_sale_price_per_kg')),created_at:new Date().toISOString()};batches.push(b);e.target.reset();save();alert('بار ذخیره شد.');};
+$('#activityForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),type=f.get('transaction_type'),b=batches.find(x=>x.id===f.get('batch_id'));if(!b)return alert('ابتدا بار ثبت کن.');const c=calc(b),q=parseNum(f.get('quantity_kg'));if(q>c.remaining)return alert('مقدار واردشده از موجودی قابل فروش بیشتر است.');const price=type==='sale'?parseNum(f.get('sale_price_per_kg')):null;if(type==='sale'&&(!price||price<=0))return alert('قیمت فروش را وارد کن.');const received=type==='sale'?Math.max(0,parseNum(f.get('amount_received'))):0;if(received>q*price)return alert('دریافتی از مبلغ فروش بیشتر است.');txs.push({id:id(),batch_id:b.id,transaction_type:type,quantity_kg:q,sale_price_per_kg:price,amount_received:received,customer_name:f.get('customer_name'),notes:f.get('notes'),transaction_date:new Date().toISOString()});e.target.reset();save();alert('عملیات ثبت شد.');};
+$('#txType').onchange=()=>{const sale=$('#txType').value==='sale';$('#salePriceField').classList.toggle('hidden',!sale);$('#receivedField').classList.toggle('hidden',!sale);$('#customerField').classList.toggle('hidden',!sale)};$('#txType').onchange();
+$('#expenseForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);expenses.push({id:id(),batch_id:f.get('batch_id')||null,expense_name:f.get('expense_name'),expense_category:f.get('expense_category'),amount:parseNum(f.get('amount')),expense_date:new Date().toISOString()});e.target.reset();save();alert('هزینه ذخیره شد.');};
+let cfg=JSON.parse(localStorage.getItem('rm_cfg')||'{}');$('#projectUrl').value=cfg.url||'https://vonjvsmhvctlqkzeuska.supabase.co';$('#publishableKey').value=cfg.key||'';
+function initSupabase(){if(!window.supabase)return alert('برای اتصال آنلاین اینترنت لازم است.');const url=$('#projectUrl').value.trim(),key=$('#publishableKey').value.trim();if(!url||!key)return alert('آدرس و کلید عمومی را وارد کن.');localStorage.setItem('rm_cfg',JSON.stringify({url,key}));sb=window.supabase.createClient(url,key);$('#syncStatus').textContent='تنظیمات اتصال ذخیره شد؛ می‌توانی حساب ابری بسازی یا وارد شوی.';alert('تنظیمات ذخیره شد.');}
+$('#settingsForm').onsubmit=e=>{e.preventDefault();initSupabase()};
+$('#connectBtn').onclick=()=>{initSupabase();};
+function requireSb(){if(!sb){const c=JSON.parse(localStorage.getItem('rm_cfg')||'{}');if(c.url&&c.key)sb=window.supabase.createClient(c.url,c.key)}if(!sb)throw Error('ابتدا تنظیمات Supabase را ذخیره کن.');return sb}
+$('#signUpBtn').onclick=async()=>{try{const s=requireSb(),{data,error}=await s.auth.signUp({email:$('#authEmail').value,password:$('#authPassword').value});if(error)throw error;alert('درخواست ساخت حساب ارسال شد. اگر تأیید ایمیل فعال باشد، ایمیلت را تأیید کن.');}catch(e){alert(e.message)}};
+$('#signInBtn').onclick=async()=>{try{const s=requireSb(),{data,error}=await s.auth.signInWithPassword({email:$('#authEmail').value,password:$('#authPassword').value});if(error)throw error;user=data.user;$('#authStatus').textContent='وارد شده: '+user.email;await syncBothWays(false);alert('ورود و همگام‌سازی موفق بود.');}catch(e){alert(e.message)}};
+$('#signOutBtn').onclick=async()=>{try{const s=requireSb();await s.auth.signOut();user=null;$('#authStatus').textContent='وارد نشده‌اید';alert('خارج شدی.')}catch(e){alert(e.message)}};
+async function syncBothWays(showMessage=true){
+ const s=requireSb();
+ const {data:{user:u},error:ue}=await s.auth.getUser();
+ if(ue||!u)throw Error('ابتدا وارد حساب ابری شو.');
+ user=u;
+ $('#syncStatus').textContent='در حال همگام‌سازی دوطرفه...';
+ // First upload this device's records. Existing IDs are upserted, not duplicated.
+ for(const b of batches){const {error}=await s.from('rice_batches').upsert({...b,user_id:u.id});if(error)throw error;}
+ for(const t of txs){const {error}=await s.from('rice_transactions').upsert({...t,user_id:u.id});if(error)throw error;}
+ for(const x of expenses){const {error}=await s.from('rice_expenses').upsert({...x,user_id:u.id});if(error)throw error;}
+ // Then download the account's complete data so records from other devices appear here.
+ const [br,tr,er]=await Promise.all([
+  s.from('rice_batches').select('*').order('created_at',{ascending:true}),
+  s.from('rice_transactions').select('*').order('transaction_date',{ascending:true}),
+  s.from('rice_expenses').select('*').order('expense_date',{ascending:true})
+ ]);
+ for(const r of [br,tr,er])if(r.error)throw r.error;
+ batches=br.data||[]; txs=tr.data||[]; expenses=er.data||[];
+ localStorage.setItem('rm_batches',JSON.stringify(batches));
+ localStorage.setItem('rm_txs',JSON.stringify(txs));
+ localStorage.setItem('rm_expenses',JSON.stringify(expenses));
+ render();
+ $('#syncStatus').textContent='همگام‌سازی دوطرفه انجام شد؛ آخرین بروزرسانی: '+new Date().toLocaleString('fa-IR');
+ if(showMessage)alert('همگام‌سازی دوطرفه انجام شد. اطلاعات هر دو دستگاه به‌روز است.');
+}
+$('#syncBtn').onclick=async()=>{try{await syncBothWays(true)}catch(e){$('#syncStatus').textContent='خطا در همگام‌سازی';alert('همگام‌سازی انجام نشد: '+e.message)}};
+// Restore an existing login when the app is reopened on this device.
+(async()=>{try{const s=requireSb();const {data:{session}}=await s.auth.getSession();if(session?.user){user=session.user;$('#authStatus').textContent='وارد شده: '+user.email;await syncBothWays(false)}}catch(e){/* Offline or not configured: local mode remains available. */}})();
+sb?.auth?.onAuthStateChange?.((_event,session)=>{if(session?.user){user=session.user;$('#authStatus').textContent='وارد شده: '+user.email;}else{user=null;$('#authStatus').textContent='وارد نشده‌اید';}});
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));}
+render();
+</script>
+</body></html>
